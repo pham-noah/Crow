@@ -10,6 +10,9 @@ import coil3.PlatformContext
 import coil3.SingletonImageLoader
 import dagger.hilt.android.HiltAndroidApp
 import io.github.aedev.flow.applock.AppLock
+import io.github.aedev.flow.data.auth.AccountSync
+import io.github.aedev.flow.data.auth.GoogleAccountRepository
+import io.github.aedev.flow.data.auth.GoogleAccountState
 import io.github.aedev.flow.data.contentfilter.MembersOnlyFilter
 import io.github.aedev.flow.data.contentfilter.aislist.AiListRepository
 import io.github.aedev.flow.data.local.PlayerPreferences
@@ -96,6 +99,12 @@ class FlowApplication :
     lateinit var visitorIdentityStore: VisitorIdentityStore
 
     @Inject
+    lateinit var googleAccount: GoogleAccountRepository
+
+    @Inject
+    lateinit var accountSync: AccountSync
+
+    @Inject
     internal lateinit var homeFeedLanguageReset: HomeFeedLanguageReset
 
     @Inject
@@ -164,6 +173,14 @@ class FlowApplication :
         // AnchoredDraggableUninitializedException with this on; off, M3 places it a frame later (#2065).
         ComposeMaterial3Flags.isAnchoredDraggableComponentsStrictOffsetCheckEnabled = false
         appContext = applicationContext
+        // The fork's Google sign-in: restores any stored token onto InnerTube before the first request.
+        googleAccount.install()
+        // One pull per process at most, and only when the last one is stale: the rest of the app
+        // reads the local stores, so nothing here polls YouTube.
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            googleAccount.state.first { it is GoogleAccountState.SignedIn }
+            accountSync.syncAll()
+        }
         linkedForeground.install()
         breakReminderTimer.install()
         dailyLimitGuard.install()

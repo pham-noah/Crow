@@ -10,6 +10,7 @@ import io.github.aedev.flow.data.recommendation.InteractionType
 import io.github.aedev.flow.data.stats.DislikedVideo
 import io.github.aedev.flow.data.stats.LedgerAction
 import io.github.aedev.flow.data.stats.VideoStatsRecorder
+import io.github.aedev.flow.innertube.YouTube
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -128,6 +129,20 @@ class VideoEngagementUseCase
         ) = subscriptionRepository.updateNotificationState(channelId, enabled)
 
         /**
+         * Mirrors the tap to the signed-in account, so a like is a real YouTube like. Local state
+         * stays the source of truth and is written first, so an offline or signed-out tap still
+         * registers — the account push is best effort and silent when nobody is signed in.
+         */
+        private suspend fun pushRatingToAccount(
+            videoId: String,
+            like: Boolean,
+        ) {
+            if (YouTube.authToken == null) return
+            runCatching { YouTube.likeVideo(videoId, like) }
+                .onFailure { Log.w(TAG, "account rating write failed", it) }
+        }
+
+        /**
          * Likes [video]. [signalVideo] is the item the engine learns from — the richest version of
          * the video the caller holds — and a null one means the action carries no learning signal.
          */
@@ -147,6 +162,7 @@ class VideoEngagementUseCase
                 ),
             )
             onApplied()
+            pushRatingToAccount(video.id, like = true)
             videoStats.onAction(LedgerAction.LIKE)
             if (signalVideo == null) return
             try {
@@ -163,6 +179,7 @@ class VideoEngagementUseCase
         ) {
             likedVideosRepository.dislikeVideo(videoId)
             onApplied()
+            pushRatingToAccount(videoId, like = false)
             videoStats.onDislike(
                 DislikedVideo(
                     videoId = videoId,
@@ -181,6 +198,7 @@ class VideoEngagementUseCase
 
         suspend fun removeLike(videoId: String) {
             likedVideosRepository.removeLikeState(videoId)
+            pushRatingToAccount(videoId, like = false)
             videoStats.onDislikeRemoved(videoId)
         }
     }

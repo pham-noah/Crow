@@ -7,6 +7,8 @@ import io.github.aedev.flow.data.contentfilter.aislist.AiHiddenEntry
 import io.github.aedev.flow.data.contentfilter.aislist.AiHideCounts
 import io.github.aedev.flow.data.contentfilter.aislist.AiHideTally
 import io.github.aedev.flow.data.contentfilter.aislist.AiListRepository
+import io.github.aedev.flow.data.auth.AccountSync
+import io.github.aedev.flow.data.auth.GoogleAccountRepository
 import io.github.aedev.flow.data.contentfilter.aislist.AiListSource
 import io.github.aedev.flow.data.contentfilter.aislist.AllowedAiChannel
 import io.github.aedev.flow.data.local.PlayerPreferences
@@ -20,6 +22,7 @@ import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
+import io.github.aedev.flow.data.auth.GoogleSyncMessage
 import javax.inject.Inject
 
 /** One segment category's behaviour and colour; a null [colorArgb] means the default colour. */
@@ -37,6 +40,8 @@ class IntegrationsViewModel
         private val discord: DiscordPresenceController,
         private val aiList: AiListRepository,
         private val aiHideTally: AiHideTally,
+        private val google: GoogleAccountRepository,
+        private val accountSync: AccountSync,
     ) : SettingsViewModel() {
         val sponsorBlock = preferences.sponsorBlockEnabled.asState(false)
         val submitButton = preferences.sbSubmitEnabled.asState(false)
@@ -64,6 +69,12 @@ class IntegrationsViewModel
         val aiReport = preferences.aiListReportEnabled.asState(false)
         val aiReportName = preferences.aiListReportName.asState("")
         val discordState = discord.settingsState
+
+        /** The fork's Google account sign-in; upstream has no account path at all. */
+        val googleAccount = google.state
+
+        private val _googleSync = MutableSharedFlow<GoogleSyncMessage>(extraBufferCapacity = 1)
+        val googleSync = _googleSync.asSharedFlow()
 
         /** Every category's flows are built once here, not per recomposition. */
         val segments =
@@ -142,6 +153,37 @@ class IntegrationsViewModel
         fun setDislikes(value: Boolean) = write { preferences.setRytdEnabled(value) }
 
         fun setDiscordEnabled(value: Boolean) = write { discord.setEnabled(value) }
+
+        fun signInGoogle() {
+            google.startSignIn()
+        }
+
+        fun cancelGoogleSignIn() {
+            google.cancelSignIn()
+        }
+
+        fun signOutGoogle() {
+            google.signOut()
+        }
+
+        /** Pulls the account's data into Flow's own stores; [force] skips the freshness window. */
+        fun syncGoogleAccount(force: Boolean = false) =
+            write {
+                val report = accountSync.syncAll(force)
+                _googleSync.emit(
+                    when {
+                        report.skippedAgeMs != null -> GoogleSyncMessage.Fresh(report.skippedAgeMs)
+                        report.isEmpty -> GoogleSyncMessage.Nothing
+                        else ->
+                            GoogleSyncMessage.Synced(
+                                report.channels,
+                                report.likedVideos,
+                                report.history,
+                                report.homeFeed,
+                            )
+                    },
+                )
+            }
 
         fun connectDiscord() = write { report(discord.connectAccount()) }
 

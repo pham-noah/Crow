@@ -57,11 +57,13 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.aedev.flow"
+        // Crow is its own app: its own package, so it installs beside upstream Flow instead of
+        // replacing it, and its update channel can point at the fork's releases alone.
+        applicationId = "io.github.phamnoah.crow"
         minSdk = 26
         targetSdk = 36
-        versionCode = 20
-        versionName = "3.0.5"
+        versionCode = 1
+        versionName = "0.1.0"
 
         buildConfigField("int", "NIGHTLY_RUN", "0")
         buildConfigField("String", "APP_LANGUAGE_TAGS", "\"${(listOf("en") + translatedLocaleTags()).joinToString(",")}\"")
@@ -177,8 +179,11 @@ android {
                 signingConfig = signingConfigs.getByName("release")
                 println("Using RELEASE signing config with keystore: ${releaseKeystore.absolutePath}")
             } else {
-                signingConfig = null // Let Gradle build an unsigned APK for IzzyOnDroid/F-Droid
-                println("WARNING: Release keystore not found. Building UNSIGNED release APK.")
+                // Crow ships signed with the debug key, exactly like ytm-rs-android: there is no
+                // distribution channel that pins another certificate, and re-signing later with a
+                // new key would break this fork's own updater.
+                signingConfig = signingConfigs.getByName("debug")
+                println("Using DEBUG signing config (Crow: debug key by design).")
             }
         }
         // Nightly: release-level performance under its own app id. It must come after release,

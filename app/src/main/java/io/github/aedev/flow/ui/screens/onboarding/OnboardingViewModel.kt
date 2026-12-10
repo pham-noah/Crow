@@ -11,6 +11,9 @@ import io.github.aedev.flow.data.backup.BackupCoordinator
 import io.github.aedev.flow.data.backup.BackupOperation
 import io.github.aedev.flow.data.backup.ImportKind
 import io.github.aedev.flow.data.backup.ImportSource
+import io.github.aedev.flow.data.auth.AccountSync
+import io.github.aedev.flow.data.auth.GoogleAccountRepository
+import io.github.aedev.flow.data.auth.GoogleAccountState
 import io.github.aedev.flow.data.local.ChannelSubscription
 import io.github.aedev.flow.data.local.PlayerPreferences
 import io.github.aedev.flow.data.local.SubscriptionRepository
@@ -59,6 +62,8 @@ class OnboardingViewModel
         private val channelSearch: ChannelSearch,
         private val completer: OnboardingCompleter,
         private val preferences: PlayerPreferences,
+        private val google: GoogleAccountRepository,
+        private val accountSync: AccountSync,
         favouriteArtists: FavouriteArtistsStore,
         artistCatalog: FavouriteArtistCatalog,
         @ApplicationContext context: Context,
@@ -68,6 +73,13 @@ class OnboardingViewModel
         val state: StateFlow<OnboardingUiState> = _state.asStateFlow()
 
         val importOperation: StateFlow<BackupOperation> = backup.operation
+
+        /** The fork's Google sign-in, offered here so a first run can start with the real account. */
+        val googleAccount: StateFlow<GoogleAccountState> = google.state
+
+        fun signInGoogle() = google.startSignIn()
+
+        fun cancelGoogleSignIn() = google.cancelSignIn()
 
         /** Picks are saved as they are made, the same as in Settings, so nothing waits for Done. */
         val artists = FavouriteArtistPicker(viewModelScope, favouriteArtists, artistCatalog)
@@ -102,6 +114,13 @@ class OnboardingViewModel
                     } else if (operation is BackupOperation.Failed) {
                         pendingSource = null
                     }
+                }
+            }
+            // Signing in during setup is the one moment a pull is certainly wanted, so it skips
+            // the freshness window; everything after this reads what it wrote.
+            viewModelScope.launch {
+                google.state.collect { state ->
+                    if (state is GoogleAccountState.SignedIn) accountSync.syncAll(force = true)
                 }
             }
         }

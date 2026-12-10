@@ -206,6 +206,13 @@ object YouTube {
         set(value) {
             innerTube.cookie = value
         }
+
+    /** The fork's Google sign-in token; null signs every request out again. */
+    var authToken: String?
+        get() = innerTube.authToken
+        set(value) {
+            innerTube.authToken = value
+        }
     var proxy: Proxy?
         get() = innerTube.proxy
         set(value) {

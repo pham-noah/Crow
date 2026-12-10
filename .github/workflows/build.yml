@@ -1,12 +1,9 @@
 name: Android CI/CD
 
+# Fork note: this is upstream's pipeline and it pins the official Flow release certificate
+# (EXPECTED_SIGNER_SHA256 below). Crow is debug-signed by design, so this workflow is manual
+# only and the shipping path is crow-release.yml.
 on:
-  push:
-    branches: [ main ]
-    tags:
-      - 'v*'
-  pull_request:
-    branches: [ main ]
   workflow_dispatch:
 
 # Collapse superseded runs on branches and PRs. Tag runs publish the release

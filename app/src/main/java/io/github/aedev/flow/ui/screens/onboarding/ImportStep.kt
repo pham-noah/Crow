@@ -16,13 +16,16 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.LibraryMusic
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -31,6 +34,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -39,6 +44,7 @@ import io.github.aedev.flow.R
 import io.github.aedev.flow.data.backup.BackupOperation
 import io.github.aedev.flow.data.backup.ImportKind
 import io.github.aedev.flow.data.backup.ImportSource
+import io.github.aedev.flow.data.auth.GoogleAccountState
 import io.github.aedev.flow.ui.components.shared.FlowProgressBanner
 
 private val TileSpacing = 10.dp
@@ -64,10 +70,14 @@ internal fun ImportStep(
     importOperation: BackupOperation,
     importedSources: Set<ImportSource>,
     importProfileName: String?,
+    googleAccount: GoogleAccountState,
+    onSignIn: () -> Unit,
+    onCancelSignIn: () -> Unit,
     onImport: (ImportKind) -> Unit,
     contentPadding: PaddingValues,
 ) {
     var openSource by rememberSaveable { mutableStateOf<ImportSource?>(null) }
+    val uriHandler = LocalUriHandler.current
 
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val columns = if (maxWidth >= WideGridWidth) WIDE_COLUMNS else NARROW_COLUMNS
@@ -78,6 +88,20 @@ internal fun ImportStep(
             verticalArrangement = Arrangement.spacedBy(TileSpacing),
         ) {
             header()
+            item(key = "account") {
+                val context = LocalContext.current
+                GoogleAccountCard(
+                    state = googleAccount,
+                    onSignIn = onSignIn,
+                    onBrowserSignIn = {
+                        context.startActivity(
+                            android.content.Intent(context, io.github.aedev.flow.ui.screens.login.GoogleWebLoginActivity::class.java),
+                        )
+                    },
+                    onCancel = onCancelSignIn,
+                    onOpen = { url -> runCatching { uriHandler.openUri(url) } },
+                )
+            }
             (importOperation as? BackupOperation.Running)?.let { running ->
                 item(key = "progress") {
                     FlowProgressBanner(
@@ -169,6 +193,85 @@ private fun SourceTile(
                             contentDescription = stringResource(R.string.onboarding_import_done),
                             modifier = Modifier.size(DoneIconSize),
                         )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The account route, offered beside the file imports: signing in here is the only import that
+ * keeps working afterwards, because it also refreshes. The pending state shows the code itself
+ * rather than pointing at it, so there is nothing to memorise across screens.
+ */
+@Composable
+private fun GoogleAccountCard(
+    state: GoogleAccountState,
+    onSignIn: () -> Unit,
+    onBrowserSignIn: () -> Unit,
+    onCancel: () -> Unit,
+    onOpen: (String) -> Unit,
+) {
+    val pending = state as? GoogleAccountState.Pending
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.primaryContainer,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(TilePadding),
+            verticalArrangement = Arrangement.spacedBy(TileContentSpacing),
+        ) {
+            Row(horizontalArrangement = Arrangement.spacedBy(TileContentSpacing), verticalAlignment = Alignment.CenterVertically) {
+                Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surface, modifier = Modifier.size(GlyphSize)) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = if (state is GoogleAccountState.SignedIn) Icons.Rounded.Check else Icons.Outlined.AccountCircle,
+                            contentDescription = null,
+                            modifier = Modifier.size(GlyphIconSize),
+                        )
+                    }
+                }
+                Column(Modifier.weight(1f)) {
+                    Text(
+                        text =
+                            when {
+                                pending != null -> pending.code.userCode
+                                state is GoogleAccountState.SignedIn && state.label != null -> state.label!!
+                                else -> stringResource(R.string.onboarding_account_title)
+                            },
+                        style = if (pending != null) MaterialTheme.typography.headlineSmall else MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text =
+                            when {
+                                pending != null -> stringResource(R.string.onboarding_account_pending, pending.code.verificationUrl.substringAfter("://"))
+                                state is GoogleAccountState.SignedIn -> stringResource(R.string.onboarding_account_signed_in)
+                                state is GoogleAccountState.Failed -> stringResource(R.string.google_account_failed)
+                                else -> stringResource(R.string.onboarding_account_body)
+                            },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(TileContentSpacing), verticalAlignment = Alignment.CenterVertically) {
+                when {
+                    pending != null -> {
+                        Button(onClick = { onOpen(pending.code.verificationUrl) }) {
+                            Text(stringResource(R.string.onboarding_account_open))
+                        }
+                        TextButton(onClick = onCancel) { Text(stringResource(R.string.google_account_cancel)) }
+                    }
+                    state is GoogleAccountState.SignedIn -> Unit
+                    else -> {
+                        Button(onClick = onBrowserSignIn) {
+                            Text(stringResource(R.string.google_account_sign_in))
+                        }
+                        TextButton(onClick = onSignIn) {
+                            Text(stringResource(R.string.onboarding_account_use_code))
+                        }
                     }
                 }
             }

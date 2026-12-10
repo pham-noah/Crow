@@ -147,6 +147,15 @@
             </intent-filter>
         </activity>
 
+        <!-- Google web sign-in: Google's own page in a webview, session cookie back (#1). -->
+        <activity
+            android:name=".ui.screens.login.GoogleWebLoginActivity"
+            android:exported="false"
+            android:label="@string/google_account_sign_in"
+            android:theme="@style/Theme.Flow"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- singleTask: a share or link from another app must reach this instance through
              onNewIntent, not start a second one inside the sharing app's task (#1121). -->
         <activity

@@ -79,6 +79,13 @@ class InnerTube {
     /** Every change of identity, including a refused one dropped to null, so it can be persisted. */
     var onVisitorDataChanged: ((String?) -> Unit)? = null
     var dataSyncId: String? = null
+
+    /**
+     * An OAuth access token from the fork's Google sign-in. When present it replaces the web
+     * cookie's SAPISIDHASH for `setLogin` requests, which is what the TV clients accept.
+     */
+    var authToken: String? = null
+
     var cookie: String? = null
         set(value) {
             field = value
@@ -233,12 +240,17 @@ class InnerTube {
             append("Referer", referer)
             visitorData?.let { append("X-Goog-Visitor-Id", it) }
             if (setLogin && client.loginSupported) {
-                cookie?.let { cookie ->
-                    append("cookie", cookie)
-                    if ("SAPISID" !in cookieMap) return@let
-                    val currentTime = System.currentTimeMillis() / 1000
-                    val sapisidHash = sha1("$currentTime ${cookieMap["SAPISID"]} $origin")
-                    append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
+                val token = authToken
+                if (token != null) {
+                    append("Authorization", "Bearer $token")
+                } else {
+                    cookie?.let { cookie ->
+                        append("cookie", cookie)
+                        if ("SAPISID" !in cookieMap) return@let
+                        val currentTime = System.currentTimeMillis() / 1000
+                        val sapisidHash = sha1("$currentTime ${cookieMap["SAPISID"]} $origin")
+                        append("Authorization", "SAPISIDHASH ${currentTime}_$sapisidHash")
+                    }
                 }
             }
         }

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Flow</string>
-    <string name="app_launcher_name" translatable="false">Flow</string>
+    <string name="app_name">Crow</string>
+    <string name="app_launcher_name" translatable="false">Crow</string>
     <string name="subscriptions_search_placeholder">Search subscriptions ...</string>
     <string name="subscriptions_sort_label">Sort channels</string>
     <string name="subscriptions_sort_default">Default</string>
@@ -667,7 +667,7 @@
     <string name="channel_links">Links</string>
     <string name="artist">Artist</string>
     <string name="playlist">Playlist</string>
-    <string name="app_name_uppercase">FLOW</string>
+    <string name="app_name_uppercase">CROW</string>
     <string name="notification_badge_9_plus">9+</string>
     <string name="personalized_feed">Your personalized feed</string>
     <plurals name="videos_curated_template">
@@ -2549,7 +2549,7 @@
         <item quantity="one">Pick %d more</item>
         <item quantity="other">Pick %d more</item>
     </plurals>
-    <string name="onboarding_welcome_title">Make Flow yours</string>
+    <string name="onboarding_welcome_title">Make Crow yours</string>
     <string name="onboarding_welcome_subtitle">Videos and music around what you love. Setup takes a minute.</string>
     <string name="onboarding_alerts_title">Never miss an upload</string>
     <string name="onboarding_alerts_subtitle">Get a heads up when your channels post.</string>
@@ -4710,6 +4710,31 @@
     <string name="settings_content_title">Feeds &amp; content</string>
     <string name="settings_topics_title">Interests &amp; blocked topics</string>
     <string name="settings_integrations_title">Integrations</string>
+    <string name="google_account_title">Google account</string>
+    <string name="google_account_description">Sign in with your own Google account to use your subscriptions, playlists and Premium access. Sign-in is this fork\'s addition; upstream Flow has no account support.</string>
+    <string name="google_account_row">Google account</string>
+    <string name="google_account_signed_out">Not signed in — Crow stays anonymous</string>
+    <string name="google_account_pending">Waiting for you to approve this device</string>
+    <string name="google_account_signed_in">Signed in — requests now carry your account</string>
+    <string name="google_account_failed">Sign-in did not complete</string>
+    <string name="google_account_sign_in">Sign in</string>
+    <string name="google_account_sign_out">Sign out</string>
+    <string name="google_account_cancel">Cancel</string>
+    <string name="google_account_open_device_page">Open %1$s</string>
+    <string name="google_account_code_hint">Enter the code above on that page</string>
+    <string name="google_account_privacy_title">What sign-in stores</string>
+    <string name="google_account_privacy_body">An OAuth token is kept on this device, per profile, and never backed up. Signing out deletes it. Crow\'s local recommendation and history stay local either way.</string>
+    <string name="google_account_sync_now">Sync from account</string>
+    <string name="google_account_sync_now_body">Once every 30 minutes at most; everything else is served from what is already on the device</string>
+    <string name="google_account_sync_result">%1$d channels, %2$d likes, %3$d history, %4$d feed items</string>
+    <string name="google_account_sync_nothing">Signed in, but YouTube returned nothing for this account</string>
+    <string name="google_account_sync_fresh">Synced %1$d min ago — nothing fetched</string>
+    <string name="onboarding_account_title">Use your Google account</string>
+    <string name="onboarding_account_body">Subscriptions, likes and watch history come straight from the account you already use — once, then from this device</string>
+    <string name="onboarding_account_pending">Type this at %1$s</string>
+    <string name="onboarding_account_signed_in">Signed in — imported with the rest of setup</string>
+    <string name="onboarding_account_open">Open the code page</string>
+    <string name="onboarding_account_use_code">Use a code on another device instead</string>
     <string name="settings_backup_title">Backup &amp; restore</string>
     <string name="settings_history_title">History &amp; privacy</string>
     <string name="settings_downloads_title">Downloads &amp; storage</string>

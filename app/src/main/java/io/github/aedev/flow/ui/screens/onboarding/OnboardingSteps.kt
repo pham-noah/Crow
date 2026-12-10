@@ -180,6 +180,9 @@ private fun StepBody(
                 importOperation = importOperation,
                 importedSources = state.importedSources,
                 importProfileName = state.importProfileName,
+                googleAccount = viewModel.googleAccount.collectAsStateWithLifecycle().value,
+                onSignIn = viewModel::signInGoogle,
+                onCancelSignIn = viewModel::cancelGoogleSignIn,
                 onImport = actions.onPick,
                 contentPadding = contentPadding,
             )
