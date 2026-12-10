@@ -637,9 +637,11 @@ class InnerTube {
         continuation: String? = null,
         setLogin: Boolean = false,
         formData: BrowseBody.FormData? = null,
+        /** Posts to this endpoint instead of the music one; main-site surfaces need it. */
+        apiUrl: String? = null,
     ) = withRetry {
-        httpClient.post("browse") {
-            ytClient(client, setLogin = setLogin || useLoginForBrowse)
+        httpClient.post(if (apiUrl != null) "${apiUrl}browse" else "browse") {
+            ytClient(client, setLogin = setLogin || useLoginForBrowse, apiUrl = apiUrl)
             setBody(
                 BrowseBody(
                     context =

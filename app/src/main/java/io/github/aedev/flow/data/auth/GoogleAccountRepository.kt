@@ -134,6 +134,13 @@ class GoogleAccountRepository
         /** When the account was last pulled into the local stores; 0 means never. */
         suspend fun lastSyncAt(): Long = store.data.first()[Keys.LAST_SYNC] ?: 0L
 
+        /**
+         * The web session Google's own sign-in page left behind, when that is how this app is signed
+         * in. It is a credential in its own right — the sync and every `setLogin` browse can be
+         * signed with it, so nothing needs an OAuth token to read the account.
+         */
+        suspend fun webCookie(): String? = store.data.first()[Keys.COOKIE]?.takeIf { "SAPISID" in it }
+
         suspend fun markSynced(at: Long = System.currentTimeMillis()) {
             store.edit { it[Keys.LAST_SYNC] = at }
         }
@@ -185,6 +192,10 @@ class GoogleAccountRepository
                     it[Keys.LABEL] = "YouTube web session"
                 }
                 _state.value = GoogleAccountState.SignedIn("YouTube web session")
+                // Signed in the moment the cookie lands; the channel name is only the row's label.
+                val label = accountLabel(cookie = trimmed) ?: return@launch
+                store.edit { it[Keys.LABEL] = label }
+                _state.value = GoogleAccountState.SignedIn(label)
             }
         }
 
@@ -214,7 +225,7 @@ class GoogleAccountRepository
                         it[Keys.EXPIRES_AT] = System.currentTimeMillis() + expiresIn * 1000
                     }
                     YouTube.authToken = access
-                    val label = accountLabel(access)
+                    val label = accountLabel(token = access)
                     store.edit { it[Keys.LABEL] = label.orEmpty() }
                     _state.value = GoogleAccountState.SignedIn(label)
                     return
@@ -275,16 +286,20 @@ class GoogleAccountRepository
         }
 
         /**
-         * Confirms the token against InnerTube and reads the channel name, so the UI shows an
-         * account instead of a bare token. Null when the call fails: the token is still stored and
-         * usable, the label is only cosmetic.
+         * Confirms the credential against InnerTube and reads the channel name, so the UI shows an
+         * account instead of a bare token or "web session". Null when the call fails: the credential
+         * is still stored and usable, the label is only cosmetic.
          */
-        private suspend fun accountLabel(token: String): String? =
+        private suspend fun accountLabel(
+            token: String? = null,
+            cookie: String? = null,
+        ): String? =
             runCatching {
                 val client = InnerTube()
                 client.locale = YouTube.locale
                 client.visitorData = YouTube.visitorData
                 client.authToken = token
+                client.cookie = cookie
                 client
                     .accountMenu(YouTubeClient.TVHTML5)
                     .body<AccountMenuResponse>()

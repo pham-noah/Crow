@@ -137,7 +137,9 @@ class VideoEngagementUseCase
             videoId: String,
             like: Boolean,
         ) {
-            if (YouTube.authToken == null) return
+            // Either credential means the account: a token from the device flow, or the web session
+            // Google's own page left behind.
+            if (YouTube.authToken == null && YouTube.cookie == null) return
             runCatching { YouTube.likeVideo(videoId, like) }
                 .onFailure { Log.w(TAG, "account rating write failed", it) }
         }

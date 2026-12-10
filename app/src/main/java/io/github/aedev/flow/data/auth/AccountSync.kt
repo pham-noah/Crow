@@ -66,8 +66,12 @@ class AccountSync
         private val json = Json { ignoreUnknownKeys = true }
 
         suspend fun syncAll(force: Boolean = false): AccountSyncReport {
+            // Both sign-in routes work: an OAuth token (device flow) or the web session cookie
+            // Google's own sign-in page leaves behind. Only one of them exists, and either one is
+            // the account — refusing the cookie route made a signed-in app look signed out.
             val token = google.accessToken()
-            if (token == null) return AccountSyncReport(0, 0, 0, 0)
+            val cookie = if (token == null) google.webCookie() else null
+            if (token == null && cookie == null) return AccountSyncReport(0, 0, 0, 0)
             val now = System.currentTimeMillis()
             val age = now - google.lastSyncAt()
             if (!force && age in 0 until SYNC_COOLDOWN_MS) {
@@ -77,15 +81,22 @@ class AccountSync
             client.locale = YouTube.locale
             client.visitorData = YouTube.visitorData
             client.authToken = token
+            client.cookie = cookie
+            Log.i(TAG, "syncing as ${if (token != null) "an OAuth token" else "the web session"}")
+            // A web session is a WEB session: its SAPISIDHASH is what www.youtube.com accepts, and
+            // subscriptions/history are main-site surfaces, not music ones. The TV client stays for
+            // the device-flow token, which Google only issues for that client.
+            val signed = if (cookie != null) YouTubeClient.WEB.copy(loginSupported = true) else YouTubeClient.TVHTML5
+            val apiUrl = if (cookie != null) YouTubeClient.API_URL_YOUTUBE else null
 
-            val channels = browse(client, "FEsubscriptions").toChannels()
+            val channels = browse(client, "FEsubscriptions", signed, apiUrl).toChannels()
             if (channels.isNotEmpty()) {
                 subscriptions.subscribeAll(
                     channels.map { ChannelSubscription(it.id, it.name, it.thumbnail) },
                 )
             }
 
-            val liked = (browse(client, "VLLL").toVideos(isMusic = false) + browse(client, "VLLM").toVideos(isMusic = true))
+            val liked = (browse(client, "VLLL", signed, apiUrl).toVideos(isMusic = false) + browse(client, "VLLM", signed, apiUrl).toVideos(isMusic = true))
                 .distinctBy { it.id }
             if (liked.isNotEmpty()) {
                 likedVideos.importLikes(
@@ -102,7 +113,7 @@ class AccountSync
                 )
             }
 
-            val history = browse(client, "FEhistory").toVideos(isMusic = false).distinctBy { it.id }
+            val history = browse(client, "FEhistory", signed, apiUrl).toVideos(isMusic = false).distinctBy { it.id }
             if (history.isNotEmpty()) {
                 database.watchHistoryDao().upsertAll(
                     history.map {
@@ -121,7 +132,7 @@ class AccountSync
                 )
             }
 
-            val home = browse(client, "FEwhat_to_watch").toVideos(isMusic = false).distinctBy { it.id }
+            val home = browse(client, "FEwhat_to_watch", signed, apiUrl).toVideos(isMusic = false).distinctBy { it.id }
             if (home.isNotEmpty()) homeFeedCache.saveLastFeed(home.map { it.toModel() })
 
             Log.i(TAG, "synced ${channels.size} channels, ${liked.size} likes, ${history.size} history, ${home.size} home")
@@ -132,11 +143,15 @@ class AccountSync
         private suspend fun browse(
             client: InnerTube,
             browseId: String,
+            /** The signed-in browse client; a web session answers as WEB, a token as the TV client. */
+            browseClient: YouTubeClient,
+            /** Main-site endpoint when the session is a cookie: subscriptions are no music surface. */
+            apiUrl: String? = null,
         ): List<JsonObject> =
             runCatching {
                 val text =
                     client
-                        .browse(YouTubeClient.TVHTML5, browseId = browseId, setLogin = true)
+                        .browse(browseClient, browseId = browseId, setLogin = true, apiUrl = apiUrl)
                         .bodyAsText()
                 collectObjects(json.parseToJsonElement(text))
             }.onFailure { Log.w(TAG, "browse $browseId failed", it) }.getOrDefault(emptyList())
