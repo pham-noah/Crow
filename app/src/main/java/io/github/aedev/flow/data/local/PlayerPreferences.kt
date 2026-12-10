@@ -430,6 +430,10 @@ class PlayerPreferences(
         val VIDEO_HASHTAGS_ABOVE_TITLE = booleanPreferencesKey("video_hashtags_above_title")
         val WATCH_ACTION_ORDER = stringPreferencesKey("watch_action_order")
         val HIDDEN_WATCH_ACTIONS = stringSetPreferencesKey("hidden_watch_actions")
+
+        /** The player's quick pills in the user's order, and the ones they switched off. */
+        val QUICK_BUTTON_ORDER = stringPreferencesKey("player_quick_button_order")
+        val HIDDEN_QUICK_BUTTONS = stringSetPreferencesKey("player_hidden_quick_buttons")
         val COMBINE_SHARE_ACTIONS = booleanPreferencesKey("combine_share_actions")
         val WATCH_ACTIONS_ICON_ONLY = booleanPreferencesKey("watch_actions_icon_only")
 
@@ -1075,6 +1079,8 @@ class PlayerPreferences(
             frameStepButtonsEnabled =
                 device[DeviceKeys.FRAME_STEP_BUTTONS_ENABLED] ?: overlayDefaults.frameStepButtonsEnabled,
             sponsorCategoryColors = profile.readSponsorCategoryColors(),
+            quickButtonOrder = profile[Keys.QUICK_BUTTON_ORDER] ?: "",
+            hiddenQuickButtons = profile[Keys.HIDDEN_QUICK_BUTTONS] ?: emptySet(),
         )
     }
 
@@ -4931,6 +4937,38 @@ class PlayerPreferences(
     val hiddenWatchActions: Flow<Set<String>> =
         context.playerPreferencesDataStore.data
             .map { preferences -> preferences[Keys.HIDDEN_WATCH_ACTIONS] ?: emptySet() }
+
+    /** The player quick row as comma-joined names in the user's order; empty keeps the default order. */
+    val playerQuickButtonOrder: Flow<String> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.QUICK_BUTTON_ORDER] ?: "" }
+
+    val hiddenPlayerQuickButtons: Flow<Set<String>> =
+        context.playerPreferencesDataStore.data
+            .map { preferences -> preferences[Keys.HIDDEN_QUICK_BUTTONS] ?: emptySet() }
+
+    suspend fun setPlayerQuickButtonOrder(order: String) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences[Keys.QUICK_BUTTON_ORDER] = order
+        }
+    }
+
+    suspend fun setPlayerQuickButtonHidden(
+        name: String,
+        hidden: Boolean,
+    ) {
+        context.playerPreferencesDataStore.edit { preferences ->
+            val current = preferences[Keys.HIDDEN_QUICK_BUTTONS].orEmpty()
+            preferences[Keys.HIDDEN_QUICK_BUTTONS] = if (hidden) current + name else current - name
+        }
+    }
+
+    suspend fun resetPlayerQuickButtons() {
+        context.playerPreferencesDataStore.edit { preferences ->
+            preferences.remove(Keys.QUICK_BUTTON_ORDER)
+            preferences.remove(Keys.HIDDEN_QUICK_BUTTONS)
+        }
+    }
 
     suspend fun setWatchActionOrder(order: String) {
         context.playerPreferencesDataStore.edit { preferences ->

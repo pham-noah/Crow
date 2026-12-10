@@ -21,6 +21,8 @@ import io.github.aedev.flow.data.local.SpeedSwipeSide
 import io.github.aedev.flow.data.lyrics.LyricsProviderOrder
 import io.github.aedev.flow.player.stream.CaptionTrackResolver
 import io.github.aedev.flow.service.HeadphoneResume
+import io.github.aedev.flow.ui.components.videoplayer.controls.PlayerQuickButton
+import io.github.aedev.flow.ui.components.videoplayer.controls.PlayerQuickButtonOrder
 import io.github.aedev.flow.ui.components.videoplayer.info.WatchAction
 import io.github.aedev.flow.ui.components.videoplayer.info.WatchActionOrder
 import io.github.aedev.flow.ui.screens.settings.SettingsViewModel
@@ -38,6 +40,12 @@ data class LyricsProviderState(
 /** A button under a video as the action buttons sheet lists it: in the user's order, with its switch. */
 internal data class WatchActionState(
     val action: WatchAction,
+    val visible: Boolean,
+)
+
+/** One pill of the player quick row with whether it is shown. */
+internal data class QuickButtonState(
+    val button: PlayerQuickButton,
     val visible: Boolean,
 )
 
@@ -406,6 +414,25 @@ class PlaybackSettingsViewModel
                 val all = WatchActionOrder.ordered(preferences.watchActionOrder.first())
                 preferences.setWatchActionOrder(WatchActionOrder.serialize(WatchActionOrder.reorderShown(all, shown)))
             }
+
+        /** The player quick row, in the user's order, each pill with its on/off state. */
+        internal val quickButtons =
+            combine(
+                preferences.playerQuickButtonOrder,
+                preferences.hiddenPlayerQuickButtons,
+            ) { order, hidden ->
+                PlayerQuickButtonOrder.ordered(order).map { QuickButtonState(it, it.name !in hidden) }
+            }.asState(PlayerQuickButtonOrder.DEFAULT.map { QuickButtonState(it, true) })
+
+        internal fun setQuickButtonOrder(buttons: List<PlayerQuickButton>) =
+            write { preferences.setPlayerQuickButtonOrder(PlayerQuickButtonOrder.serialize(buttons)) }
+
+        internal fun setQuickButtonVisible(
+            button: PlayerQuickButton,
+            visible: Boolean,
+        ) = write { preferences.setPlayerQuickButtonHidden(button.name, hidden = !visible) }
+
+        fun resetQuickButtons() = write { preferences.resetPlayerQuickButtons() }
 
         fun setCombineShare(combine: Boolean) = write { preferences.setCombineShareActions(combine) }
 

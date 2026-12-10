@@ -108,6 +108,25 @@ internal fun PlayerControlsOverlay(
             overlayPreferences.sponsorCategoryColors.mapValues { (_, argb) -> Color(argb) }
         }
     val overlayCommentsEnabled = overlayPreferences.commentsEnabled
+    // The quick row: the saved order, minus the pills switched off here or in the older Player
+    // buttons switches, which stay honoured so nobody's row changes under them.
+    val quickButtons =
+        remember(
+            overlayPreferences.quickButtonOrder,
+            overlayPreferences.hiddenQuickButtons,
+            overlayPreferences.captionsEnabled,
+            overlayCommentsEnabled,
+        ) {
+            PlayerQuickButtonOrder
+                .resolve(overlayPreferences.quickButtonOrder, overlayPreferences.hiddenQuickButtons)
+                .filter { button ->
+                    when (button) {
+                        PlayerQuickButton.CAPTIONS -> overlayPreferences.captionsEnabled
+                        PlayerQuickButton.COMMENTS -> overlayCommentsEnabled
+                        else -> true
+                    }
+                }
+        }
     val fullscreenSeekbarHorizontalPaddingDp = overlayPreferences.fullscreenSeekbarHorizontalPaddingDp
     val portraitSeekbarHorizontalPaddingDp = overlayPreferences.portraitSeekbarHorizontalPaddingDp
     val isFullscreen = state.isFullscreen
@@ -365,6 +384,8 @@ internal fun PlayerControlsOverlay(
                                 isFullscreen &&
                                 !isPortraitFullscreen,
                         isCommentsPanelOpen = state.isCommentsPanelOpen,
+                        quickButtons = quickButtons,
+                        isSubtitlesEnabled = state.isSubtitlesEnabled,
                         currentChapter = currentChapter,
                         compactQualityLabel = compactQualityLabel,
                         speedIndicatorLabel = speedIndicatorLabel.takeIf { overlayPreferences.speedIndicatorEnabled },

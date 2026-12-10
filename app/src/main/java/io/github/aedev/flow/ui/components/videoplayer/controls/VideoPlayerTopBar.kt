@@ -265,23 +265,6 @@ internal fun VideoPlayerTopBar(
                     )
                 }
 
-                if (preferences.captionsEnabled) {
-                    TopBarToggleIconButton(
-                        checked = isSubtitlesEnabled,
-                        onCheckedChange = { actions.onSubtitleClick() },
-                        buttonSize = actionButtonSize,
-                        iconSize = actionIconSize,
-                        icon =
-                            if (isSubtitlesEnabled) {
-                                Icons.Rounded.ClosedCaption
-                            } else {
-                                Icons.Outlined.ClosedCaption
-                            },
-                        contentDescription = stringResource(R.string.captions),
-                        onLongClick = actions.onSubtitleLongClick,
-                    )
-                }
-
                 if (preferences.autoplayEnabled) {
                     TopBarToggleIconButton(
                         checked = isAutoplayOn && !isLooping,

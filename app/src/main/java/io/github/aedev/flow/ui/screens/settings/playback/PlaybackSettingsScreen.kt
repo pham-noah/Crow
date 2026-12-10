@@ -30,6 +30,7 @@ internal enum class PlaybackDialog {
     SHORTS_MODE,
     LYRICS,
     WATCH_ACTIONS,
+    QUICK_BUTTONS,
     CROSSFADE_DURATION,
     CROSSFADE_CURVE,
     PAUSE_FADE_DURATION,

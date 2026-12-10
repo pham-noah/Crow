@@ -4,7 +4,8 @@ data class PlayerOverlayPreferences(
     val castEnabled: Boolean = true,
     /** The headphones switch that keeps the open player sound only (#2289). */
     val audioOnlyEnabled: Boolean = true,
-    val captionsEnabled: Boolean = false,
+    /** The captions toggle sits in the player's quick buttons, so it is on unless switched off. */
+    val captionsEnabled: Boolean = true,
     val pipEnabled: Boolean = false,
     val autoplayEnabled: Boolean = false,
     val sleepTimerEnabled: Boolean = true,
@@ -34,4 +35,8 @@ data class PlayerOverlayPreferences(
     val frameStepButtonsEnabled: Boolean = false,
     /** Per-category ARGB overrides from SponsorBlock settings; absent categories use the defaults. */
     val sponsorCategoryColors: Map<String, Int> = emptyMap(),
+    /** The quick row's pills in the user's order, comma-joined; empty means the default order. */
+    val quickButtonOrder: String = "",
+    /** Pills the user switched off in the quick row's settings. */
+    val hiddenQuickButtons: Set<String> = emptySet(),
 )

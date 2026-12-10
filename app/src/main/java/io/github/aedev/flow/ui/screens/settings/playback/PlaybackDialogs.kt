@@ -173,6 +173,10 @@ internal fun PlaybackDialogs(
             WatchActionsSheet(viewModel = viewModel, onDismiss = onDismiss)
         }
 
+        PlaybackDialog.QUICK_BUTTONS -> {
+            PlayerQuickButtonsSheet(viewModel = viewModel, onDismiss = onDismiss)
+        }
+
         PlaybackDialog.CROSSFADE_DURATION -> {
             val ms by viewModel.crossfadeMs.collectAsStateWithLifecycle()
             FlowChoiceDialog(

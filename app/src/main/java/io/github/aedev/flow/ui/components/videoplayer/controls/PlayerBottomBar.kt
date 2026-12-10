@@ -16,7 +16,9 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.ClosedCaption
 import androidx.compose.material.icons.rounded.ChevronRight
+import androidx.compose.material.icons.rounded.ClosedCaption
 import androidx.compose.material.icons.rounded.CloseFullscreen
 import androidx.compose.material.icons.rounded.OpenInFull
 import androidx.compose.material3.Icon
@@ -104,6 +106,9 @@ internal fun PlayerBottomBar(
     showRemainingTime: Boolean,
     showCommentsButton: Boolean,
     isCommentsPanelOpen: Boolean,
+    /** The quick row's pills in the user's saved order; fullscreen stays on the edge regardless. */
+    quickButtons: List<PlayerQuickButton> = PlayerQuickButtonOrder.DEFAULT,
+    isSubtitlesEnabled: Boolean = false,
     currentChapter: VideoChapter?,
     compactQualityLabel: String?,
     speedIndicatorLabel: String?,
@@ -153,17 +158,6 @@ internal fun PlayerBottomBar(
                 horizontalArrangement = Arrangement.spacedBy(metrics.actionSpacing),
                 modifier = Modifier.weight(1f),
             ) {
-                if (showCommentsButton) {
-                    PlayerPillIconButton(
-                        onClick = actions.onCommentsClick,
-                        icon = Icons.Outlined.ChatBubbleOutline,
-                        contentDescription = stringResource(R.string.comments),
-                        buttonSize = metrics.pillHeight,
-                        iconSize = metrics.expandIconSize,
-                        contentColor = if (isCommentsPanelOpen) accentColor else PlayerScrimContent,
-                    )
-                }
-
                 PlayerTimePill(
                     positionProvider = positionProvider,
                     duration = duration,
@@ -177,7 +171,7 @@ internal fun PlayerBottomBar(
                     isPlaying = isPlaying,
                 )
 
-                if (currentChapter != null) {
+                if (currentChapter != null && PlayerQuickButton.CHAPTER !in quickButtons) {
                     Surface(
                         onClick = actions.onChapterClick,
                         color = PlayerScrimAffordance,
@@ -213,20 +207,83 @@ internal fun PlayerBottomBar(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(metrics.actionSpacing),
             ) {
-                if (speedIndicatorLabel != null) {
-                    PlayerLabelPill(
-                        label = speedIndicatorLabel,
-                        onClick = actions.onSpeedClick,
-                        height = metrics.pillHeight,
-                    )
-                }
+                quickButtons.forEach { button ->
+                    when (button) {
+                        PlayerQuickButton.COMMENTS ->
+                            PlayerPillIconButton(
+                                onClick = actions.onCommentsClick,
+                                icon = Icons.Outlined.ChatBubbleOutline,
+                                contentDescription = stringResource(R.string.comments),
+                                buttonSize = metrics.pillHeight,
+                                iconSize = metrics.expandIconSize,
+                                contentColor = if (isCommentsPanelOpen) accentColor else PlayerScrimContent,
+                            )
 
-                if (compactQualityLabel != null) {
-                    PlayerLabelPill(
-                        label = compactQualityLabel,
-                        onClick = actions.onQualityClick,
-                        height = metrics.pillHeight,
-                    )
+                        PlayerQuickButton.CAPTIONS ->
+                            PlayerPillIconButton(
+                                onClick = actions.onSubtitleClick,
+                                icon =
+                                    if (isSubtitlesEnabled) {
+                                        Icons.Rounded.ClosedCaption
+                                    } else {
+                                        Icons.Outlined.ClosedCaption
+                                    },
+                                contentDescription = stringResource(R.string.captions),
+                                buttonSize = metrics.pillHeight,
+                                iconSize = metrics.expandIconSize,
+                                contentColor = if (isSubtitlesEnabled) accentColor else PlayerScrimContent,
+                            )
+
+                        PlayerQuickButton.CHAPTER ->
+                            currentChapter?.let { chapter ->
+                                Surface(
+                                    onClick = actions.onChapterClick,
+                                    color = PlayerScrimAffordance,
+                                    shape = CircleShape,
+                                    modifier = Modifier.height(metrics.pillHeight),
+                                ) {
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 12.dp),
+                                    ) {
+                                        Text(
+                                            text = chapter.title,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = PlayerScrimContent,
+                                            fontWeight = FontWeight.Medium,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = metrics.chapterMaxWidth),
+                                        )
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Icon(
+                                            imageVector = Icons.Rounded.ChevronRight,
+                                            contentDescription = null,
+                                            tint = PlayerScrimContentSecondary,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                    }
+                                }
+                            }
+
+                        PlayerQuickButton.SPEED ->
+                            speedIndicatorLabel?.let { label ->
+                                PlayerLabelPill(
+                                    label = label,
+                                    onClick = actions.onSpeedClick,
+                                    height = metrics.pillHeight,
+                                )
+                            }
+
+                        PlayerQuickButton.QUALITY ->
+                            compactQualityLabel?.let { label ->
+                                PlayerLabelPill(
+                                    label = label,
+                                    onClick = actions.onQualityClick,
+                                    height = metrics.pillHeight,
+                                )
+                            }
+                    }
                 }
 
                 PlayerPillIconButton(

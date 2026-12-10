@@ -398,6 +398,16 @@ internal object PlaybackIndex {
             destination = page,
             availability = SettingAvailability.NotOnTv,
         )
+    val quickButtons =
+        SettingEntry(
+            key = "playback.quick_buttons",
+            title = R.string.player_quick_buttons_title,
+            summary = R.string.player_quick_buttons_summary,
+            keywords = R.string.settings_keywords_quick_buttons,
+            section = R.string.settings_section_player_buttons,
+            destination = page,
+            availability = SettingAvailability.NotOnTv,
+        )
     val comments =
         SettingEntry(
             key = "playback.comments",
@@ -575,6 +585,7 @@ internal object PlaybackIndex {
                 titleLines,
                 hashtagsAboveTitle,
                 watchActions,
+                quickButtons,
                 comments,
                 commentsPreview,
                 commentGifs,

@@ -13,14 +13,14 @@ import io.github.aedev.flow.di.ProfileDb
 import io.github.aedev.flow.innertube.InnerTube
 import io.github.aedev.flow.innertube.YouTube
 import io.github.aedev.flow.innertube.models.YouTubeClient
+import io.github.aedev.flow.innertube.pages.renderer.FeedItem
+import io.github.aedev.flow.innertube.pages.renderer.FeedItemOwner
+import io.github.aedev.flow.innertube.pages.renderer.toFeedItem
 import io.ktor.client.statement.bodyAsText
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.JsonPrimitive
-import kotlinx.serialization.json.contentOrNull
-import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -89,15 +89,22 @@ class AccountSync
             val signed = if (cookie != null) YouTubeClient.WEB.copy(loginSupported = true) else YouTubeClient.TVHTML5
             val apiUrl = if (cookie != null) YouTubeClient.API_URL_YOUTUBE else null
 
-            val channels = browse(client, "FEsubscriptions", signed, apiUrl).toChannels()
+            // Parsed with the renderers the app already reads feeds with: YouTube serves these
+            // surfaces as `lockupViewModel` today, and a walker looking for `videoRenderer` found
+            // nothing in a response full of items — a signed-in account looked empty.
+            val channelItems = browse(client, "FEsubscriptions", signed, apiUrl)
+            val channels = channelItems.mapNotNull { (it as? FeedItem.RelatedChannelItem)?.channel }.distinctBy { it.id }
             if (channels.isNotEmpty()) {
                 subscriptions.subscribeAll(
-                    channels.map { ChannelSubscription(it.id, it.name, it.thumbnail) },
+                    channels.map { ChannelSubscription(it.id, it.name, it.thumbnailUrl) },
                 )
             }
 
-            val liked = (browse(client, "VLLL", signed, apiUrl).toVideos(isMusic = false) + browse(client, "VLLM", signed, apiUrl).toVideos(isMusic = true))
-                .distinctBy { it.id }
+            val liked =
+                (
+                    browse(client, "VLLL", signed, apiUrl).videos(isMusic = false) +
+                        browse(client, "VLLM", signed, apiUrl).videos(isMusic = true)
+                ).distinctBy { it.id }
             if (liked.isNotEmpty()) {
                 likedVideos.importLikes(
                     liked.map {
@@ -113,7 +120,7 @@ class AccountSync
                 )
             }
 
-            val history = browse(client, "FEhistory", signed, apiUrl).toVideos(isMusic = false).distinctBy { it.id }
+            val history = browse(client, "FEhistory", signed, apiUrl).videos(isMusic = false).distinctBy { it.id }
             if (history.isNotEmpty()) {
                 database.watchHistoryDao().upsertAll(
                     history.map {
@@ -132,7 +139,7 @@ class AccountSync
                 )
             }
 
-            val home = browse(client, "FEwhat_to_watch", signed, apiUrl).toVideos(isMusic = false).distinctBy { it.id }
+            val home = browse(client, "FEwhat_to_watch", signed, apiUrl).videos(isMusic = false).distinctBy { it.id }
             if (home.isNotEmpty()) homeFeedCache.saveLastFeed(home.map { it.toModel() })
 
             Log.i(TAG, "synced ${channels.size} channels, ${liked.size} likes, ${history.size} history, ${home.size} home")
@@ -147,21 +154,28 @@ class AccountSync
             browseClient: YouTubeClient,
             /** Main-site endpoint when the session is a cookie: subscriptions are no music surface. */
             apiUrl: String? = null,
-        ): List<JsonObject> =
+        ): List<FeedItem> =
             runCatching {
                 val text =
                     client
                         .browse(browseClient, browseId = browseId, setLogin = true, apiUrl = apiUrl)
                         .bodyAsText()
-                collectObjects(json.parseToJsonElement(text))
+                val items = collectFeedItems(json.parseToJsonElement(text))
+                Log.i(TAG, "browse $browseId: ${text.length} bytes, ${items.size} items")
+                items
             }.onFailure { Log.w(TAG, "browse $browseId failed", it) }.getOrDefault(emptyList())
 
-        private fun collectObjects(root: JsonElement): List<JsonObject> {
-            val out = ArrayList<JsonObject>()
+        /**
+         * Every list entry in a response, parsed by renderer key rather than by field name, so a
+         * `lockupViewModel` (what YouTube serves today) and a legacy `videoRenderer` both land.
+         * `toFeedItem` is the same parser the channel and search screens use.
+         */
+        private fun collectFeedItems(root: JsonElement): List<FeedItem> {
+            val out = ArrayList<FeedItem>()
             fun walk(element: JsonElement) {
                 when (element) {
                     is JsonObject -> {
-                        out += element
+                        element.toFeedItem(FeedItemOwner())?.let(out::add)
                         element.values.forEach(::walk)
                     }
 
@@ -170,37 +184,36 @@ class AccountSync
                 }
             }
             walk(root)
-            return out
+            return out.distinctBy { item ->
+                when (item) {
+                    is FeedItem.VideoItem -> item.video.id
+                    is FeedItem.ShortItem -> item.video.id
+                    is FeedItem.RelatedChannelItem -> item.channel.id
+                    is FeedItem.PlaylistItem -> item.playlist.id
+                    else -> item.toString()
+                }
+            }
         }
 
-        private fun List<JsonObject>.toChannels(): List<Channel> =
-            mapNotNull { obj ->
-                val id = obj.string("channelId")?.takeIf { it.startsWith("UC") } ?: return@mapNotNull null
-                val name = obj.text() ?: return@mapNotNull null
-                Channel(id, name, obj.thumbnail())
-            }.distinctBy { it.id }
-
-        /** History and likes arrive as `videoRenderer`, the home shelf as `richItemRenderer`; both carry a videoId. */
-        private fun List<JsonObject>.toVideos(isMusic: Boolean): List<AccountVideo> =
-            mapNotNull { obj ->
-                val id = obj.string("videoId") ?: return@mapNotNull null
-                val title = obj.text() ?: return@mapNotNull null
+        /** Both video and Short entries, since history and likes carry each. */
+        private fun List<FeedItem>.videos(isMusic: Boolean): List<AccountVideo> =
+            mapNotNull { item ->
+                val video =
+                    when (item) {
+                        is FeedItem.VideoItem -> item.video
+                        is FeedItem.ShortItem -> item.video
+                        else -> null
+                    } ?: return@mapNotNull null
                 AccountVideo(
-                    id = id,
-                    title = title,
-                    channelName = obj.owner() ?: "",
-                    channelId = obj.ownerId() ?: "",
-                    thumbnail = obj.thumbnail(),
-                    duration = obj.durationSeconds(),
+                    id = video.id,
+                    title = video.title,
+                    channelName = video.channelName,
+                    channelId = video.channelId,
+                    thumbnail = video.thumbnailUrl,
+                    duration = video.duration,
                     isMusic = isMusic,
                 )
             }
-
-        private data class Channel(
-            val id: String,
-            val name: String,
-            val thumbnail: String,
-        )
 
         private data class AccountVideo(
             val id: String,
@@ -225,70 +238,3 @@ class AccountSync
         }
     }
 
-private fun JsonObject.string(key: String): String? =
-    (this[key] as? JsonPrimitive)?.contentOrNull?.takeIf { it.isNotBlank() }
-
-/** The plain caption of a title-like field: `simpleText`, or the first run. */
-private fun JsonElement.captionOrNull(): String? =
-    when (this) {
-        is JsonPrimitive -> contentOrNull
-        is JsonObject -> {
-            (this["simpleText"] as? JsonPrimitive)?.contentOrNull
-                ?: (this["runs"] as? JsonArray)?.firstNotNullOfOrNull { run ->
-                    ((run as? JsonObject)?.get("text") as? JsonPrimitive)?.contentOrNull
-                }
-        }
-
-        is JsonArray -> firstNotNullOfOrNull { it.captionOrNull() }
-        else -> null
-    }
-
-/** A renderer's own caption, ignoring the nested children that carry video ids of their own. */
-private fun JsonObject.text(): String? =
-    (this["title"] as? JsonElement)?.captionOrNull()
-        ?: (this["headline"] as? JsonElement)?.captionOrNull()
-
-private fun JsonObject.owner(): String? =
-    listOf("ownerText", "shortBylineText", "longBylineText", "videoOwnerRenderer")
-        .firstNotNullOfOrNull { key -> (this[key] as? JsonElement)?.captionOrNull() }
-        ?: ((this["videoOwnerRenderer"] as? JsonObject)?.get("title") as? JsonElement)?.captionOrNull()
-
-private fun JsonObject.ownerId(): String? =
-    ((this["ownerText"] as? JsonObject)?.let { it["runs"] as? JsonArray })
-        ?.firstNotNullOfOrNull { run ->
-            val endpoint = (run as? JsonObject)?.get("navigationEndpoint") as? JsonObject
-            val browse = endpoint?.get("browseEndpoint") as? JsonObject
-            (browse?.get("browseId") as? JsonPrimitive)?.contentOrNull
-        }
-
-/** The first thumbnail URL at any depth of this renderer's own `thumbnail` node. */
-private fun JsonObject.thumbnail(): String {
-    val queue = ArrayDeque<JsonElement>()
-    (this["thumbnail"] as? JsonElement)?.let(queue::addLast)
-    var steps = 0
-    while (queue.isNotEmpty() && steps++ < 200) {
-        when (val element = queue.removeFirst()) {
-            is JsonObject ->
-                element.forEach { (key, value) ->
-                    if (key == "url") (value as? JsonPrimitive)?.contentOrNull?.let { return it }
-                    queue.addLast(value)
-                }
-
-            is JsonArray -> element.forEach(queue::addLast)
-            else -> Unit
-        }
-    }
-    return ""
-}
-
-/** `"12:34"` or `"1:02:03"` from a renderer's length text, in seconds. */
-private fun JsonObject.durationSeconds(): Int {
-    val text = (this["lengthText"] as? JsonElement)?.captionOrNull() ?: return 0
-    val parts = text.split(":").mapNotNull { it.trim().toIntOrNull() }
-    return when (parts.size) {
-        3 -> parts[0] * 3600 + parts[1] * 60 + parts[2]
-        2 -> parts[0] * 60 + parts[1]
-        1 -> parts[0]
-        else -> 0
-    }
-}

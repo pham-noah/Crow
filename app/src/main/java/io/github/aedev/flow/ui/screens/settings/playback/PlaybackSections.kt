@@ -325,6 +325,11 @@ private fun SettingsListScope.watchPageSection(
         val names = actions.filter { it.visible }.map { stringResource(it.action.label) }
         names.joinToString().ifEmpty { stringResource(R.string.settings_watch_actions_all_hidden) }
     }
+    choice(PlaybackIndex.quickButtons, onClick = { openDialog(PlaybackDialog.QUICK_BUTTONS) }) {
+        val buttons by viewModel.quickButtons.collectAsStateWithLifecycle()
+        val names = buttons.filter { it.visible }.map { stringResource(it.button.label) }
+        names.joinToString().ifEmpty { stringResource(R.string.player_quick_buttons_all_hidden) }
+    }
     switch(PlaybackIndex.comments, viewModel.comments, viewModel::setComments)
     switch(PlaybackIndex.commentsPreview, viewModel.commentsPreview, viewModel::setCommentsPreview, enabled = state.comments)
     switch(PlaybackIndex.commentGifs, viewModel.commentGifs, viewModel::setCommentGifs, enabled = state.comments)
