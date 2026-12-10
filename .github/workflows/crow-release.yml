@@ -33,6 +33,13 @@ jobs:
 
       - uses: gradle/actions/setup-gradle@v4
 
+      # Same memory/daemon settings upstream's pipeline uses: the release build is the heavy one.
+      - name: Use CI Gradle properties
+        run: mkdir -p ~/.gradle && cp .github/ci-gradle.properties ~/.gradle/gradle.properties
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
       # The debug keystore is checked into no repository; it lives as a base64 secret.
       - name: Install signing key
         run: |
