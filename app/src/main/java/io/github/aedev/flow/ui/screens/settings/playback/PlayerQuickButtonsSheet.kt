@@ -51,6 +51,7 @@ import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.aedev.flow.R
 import io.github.aedev.flow.ui.components.shared.FlowReorderButtons
@@ -220,9 +221,9 @@ private val PlayerQuickButton.icon: ImageVector
         }
 
 /**
- * The row as the player will draw it: the clock on the left, the pills in the chosen order on the
- * right, fullscreen on the edge. Hidden pills drop out and drags land here as they happen, so the
- * sheet shows the arrangement instead of describing it.
+ * The row as the player will draw it: the pills in the chosen order, fullscreen on the edge.
+ * Hidden pills drop out and drags land here as they happen, so the sheet shows the arrangement
+ * instead of describing it.
  */
 @Composable
 private fun QuickRowPreview(buttons: List<PlayerQuickButton>) {
@@ -236,10 +237,9 @@ private fun QuickRowPreview(buttons: List<PlayerQuickButton>) {
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            modifier = Modifier.padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
         ) {
-            PreviewLabelPill(text = "1:24 / 8:57")
             Spacer(modifier = Modifier.weight(1f))
             buttons.forEach { button ->
                 when (button) {
@@ -267,7 +267,7 @@ private fun QuickRowPreview(buttons: List<PlayerQuickButton>) {
 
                     PlayerQuickButton.SPEED -> PreviewLabelPill(text = "1.5x")
 
-                    PlayerQuickButton.QUALITY -> PreviewLabelPill(text = "1080p")
+                    PlayerQuickButton.QUALITY -> PreviewLabelPill(text = "FHD")
                 }
             }
             PlayerPillIconButton(
@@ -285,10 +285,10 @@ private fun QuickRowPreview(buttons: List<PlayerQuickButton>) {
 @Composable
 private fun PreviewLabelPill(text: String) {
     Surface(color = PlayerScrimAffordance, shape = CircleShape, modifier = Modifier.height(PreviewPillSize)) {
-        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 12.dp)) {
+        Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(horizontal = 9.dp)) {
             Text(
                 text = text,
-                style = MaterialTheme.typography.labelSmall,
+                style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
                 color = PlayerScrimContent,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
@@ -297,5 +297,5 @@ private fun PreviewLabelPill(text: String) {
     }
 }
 
-private val PreviewPillSize = 32.dp
-private val PreviewIconSize = 18.dp
+private val PreviewPillSize = 30.dp
+private val PreviewIconSize = 16.dp
