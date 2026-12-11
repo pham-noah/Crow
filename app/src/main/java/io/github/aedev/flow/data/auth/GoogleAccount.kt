@@ -28,8 +28,11 @@ sealed interface GoogleAccountState {
 sealed interface GoogleSyncMessage {
     data object Nothing : GoogleSyncMessage
 
-    /** A pull happened only [ageMs] ago, so nothing was fetched. */
+    /** A pull happened only [ageMs] ago, so nothing was fetched; the row says when. */
     data class Fresh(val ageMs: Long) : GoogleSyncMessage
+
+    /** The session was refused: YouTube answered with a sign-in page, so nothing could be read. */
+    data object SessionRefused : GoogleSyncMessage
 
     data class Synced(
         val channels: Int,

@@ -1,6 +1,7 @@
 package io.github.aedev.flow.ui.screens.settings.integrations
 
 import androidx.compose.runtime.Immutable
+import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import io.github.aedev.flow.data.contentfilter.aislist.AiHiddenEntries
 import io.github.aedev.flow.data.contentfilter.aislist.AiHiddenEntry
@@ -9,6 +10,7 @@ import io.github.aedev.flow.data.contentfilter.aislist.AiHideTally
 import io.github.aedev.flow.data.contentfilter.aislist.AiListRepository
 import io.github.aedev.flow.data.auth.AccountSync
 import io.github.aedev.flow.data.auth.GoogleAccountRepository
+import io.github.aedev.flow.data.auth.GoogleAccountState
 import io.github.aedev.flow.data.contentfilter.aislist.AiListSource
 import io.github.aedev.flow.data.contentfilter.aislist.AllowedAiChannel
 import io.github.aedev.flow.data.local.PlayerPreferences
@@ -19,6 +21,7 @@ import io.github.aedev.flow.discord.DiscordLinkResult
 import io.github.aedev.flow.discord.DiscordPresenceController
 import io.github.aedev.flow.ui.screens.settings.SettingsViewModel
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
@@ -75,6 +78,19 @@ class IntegrationsViewModel
 
         private val _googleSync = MutableSharedFlow<GoogleSyncMessage>(extraBufferCapacity = 1)
         val googleSync = _googleSync.asSharedFlow()
+
+        init {
+            // Signing in is only half the job: the first pull is what puts the account's data on
+            // screen. Doing it here means the row never sits there "signed in" over an empty library.
+            viewModelScope.launch {
+                var wasSignedIn = google.state.value is GoogleAccountState.SignedIn
+                google.state.collect { state ->
+                    val signedIn = state is GoogleAccountState.SignedIn
+                    if (signedIn && !wasSignedIn) syncGoogleAccount(force = true)
+                    wasSignedIn = signedIn
+                }
+            }
+        }
 
         /** Every category's flows are built once here, not per recomposition. */
         val segments =
@@ -173,6 +189,7 @@ class IntegrationsViewModel
                 _googleSync.emit(
                     when {
                         report.skippedAgeMs != null -> GoogleSyncMessage.Fresh(report.skippedAgeMs)
+                        report.signedOut -> GoogleSyncMessage.SessionRefused
                         report.isEmpty -> GoogleSyncMessage.Nothing
                         else ->
                             GoogleSyncMessage.Synced(

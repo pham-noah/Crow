@@ -33,6 +33,12 @@ private const val TAG = "AccountSync"
  */
 private const val SYNC_COOLDOWN_MS = 30 * 60 * 1000L
 
+/**
+ * What a signed-out answer looks like: a 200 with a sign-in prompt instead of feeds, which is how
+ * YouTube refuses a session it no longer accepts — no error, no items.
+ */
+private val SIGNED_OUT_MARKERS = listOf("/signin?", "ServiceLogin", "accounts.google.com")
+
 /** What one pull from the account put into Flow's local stores. */
 data class AccountSyncReport(
     val channels: Int,
@@ -41,6 +47,12 @@ data class AccountSyncReport(
     val homeFeed: Int,
     /** Set when nothing was fetched because the last pull is still fresh. */
     val skippedAgeMs: Long? = null,
+    /**
+     * Set when every read came back as a signed-out page. A cookie that Google no longer accepts
+     * answers 200 with a sign-in prompt, not an error, so this is the only way to tell the two
+     * kinds of empty pull apart.
+     */
+    val signedOut: Boolean = false,
 ) {
     val isEmpty: Boolean get() = channels == 0 && likedVideos == 0 && history == 0 && homeFeed == 0
 }
@@ -92,7 +104,13 @@ class AccountSync
             // Parsed with the renderers the app already reads feeds with: YouTube serves these
             // surfaces as `lockupViewModel` today, and a walker looking for `videoRenderer` found
             // nothing in a response full of items — a signed-in account looked empty.
-            val channelItems = browse(client, "FEsubscriptions", signed, apiUrl)
+            // Every read is kept, not just its items: an empty one that also asked to sign in says
+            // the session Google handed over is no longer accepted, which is worth saying out loud.
+            val reads = ArrayList<Browse>(4)
+            suspend fun read(browseId: String, url: String? = apiUrl): Browse =
+                browse(client, browseId, signed, url).also(reads::add)
+
+            val channelItems = read("FEsubscriptions").items
             val channels = channelItems.mapNotNull { (it as? FeedItem.RelatedChannelItem)?.channel }.distinctBy { it.id }
             if (channels.isNotEmpty()) {
                 subscriptions.subscribeAll(
@@ -102,8 +120,8 @@ class AccountSync
 
             val liked =
                 (
-                    browse(client, "VLLL", signed, apiUrl).videos(isMusic = false) +
-                        browse(client, "VLLM", signed, apiUrl).videos(isMusic = true)
+                    read("VLLL").items.videos(isMusic = false) +
+                        read("VLLM").items.videos(isMusic = true)
                 ).distinctBy { it.id }
             if (liked.isNotEmpty()) {
                 likedVideos.importLikes(
@@ -120,7 +138,7 @@ class AccountSync
                 )
             }
 
-            val history = browse(client, "FEhistory", signed, apiUrl).videos(isMusic = false).distinctBy { it.id }
+            val history = read("FEhistory").items.videos(isMusic = false).distinctBy { it.id }
             if (history.isNotEmpty()) {
                 database.watchHistoryDao().upsertAll(
                     history.map {
@@ -139,12 +157,12 @@ class AccountSync
                 )
             }
 
-            val home = browse(client, "FEwhat_to_watch", signed, apiUrl).videos(isMusic = false).distinctBy { it.id }
+            val home = read("FEwhat_to_watch").items.videos(isMusic = false).distinctBy { it.id }
             if (home.isNotEmpty()) homeFeedCache.saveLastFeed(home.map { it.toModel() })
 
             Log.i(TAG, "synced ${channels.size} channels, ${liked.size} likes, ${history.size} history, ${home.size} home")
             google.markSynced(now)
-            return AccountSyncReport(channels.size, liked.size, history.size, home.size)
+            return AccountSyncReport(channels.size, liked.size, history.size, home.size, signedOut = reads.isNotEmpty() && reads.all { it.signedOut })
         }
 
         private suspend fun browse(
@@ -154,16 +172,20 @@ class AccountSync
             browseClient: YouTubeClient,
             /** Main-site endpoint when the session is a cookie: subscriptions are no music surface. */
             apiUrl: String? = null,
-        ): List<FeedItem> =
+        ): Browse =
             runCatching {
-                val text =
-                    client
-                        .browse(browseClient, browseId = browseId, setLogin = true, apiUrl = apiUrl)
-                        .bodyAsText()
+                val response =
+                    client.browse(browseClient, browseId = browseId, setLogin = true, apiUrl = apiUrl)
+                val text = response.bodyAsText()
                 val items = collectFeedItems(json.parseToJsonElement(text))
-                Log.i(TAG, "browse $browseId: ${text.length} bytes, ${items.size} items")
-                items
-            }.onFailure { Log.w(TAG, "browse $browseId failed", it) }.getOrDefault(emptyList())
+                // A rejected session is not an error: YouTube answers 200 with a sign-in page.
+                val signedOut = items.isEmpty() && SIGNED_OUT_MARKERS.any { it in text }
+                Log.i(TAG, "browse $browseId: HTTP ${response.status.value}, ${text.length} bytes, ${items.size} items, signedOut=$signedOut")
+                Browse(items, signedOut)
+            }.onFailure { Log.w(TAG, "browse $browseId failed", it) }.getOrDefault(Browse(emptyList(), false))
+
+        /** One read's result: the entries found, and whether the page asked this session to sign in. */
+        private data class Browse(val items: List<FeedItem>, val signedOut: Boolean)
 
         /**
          * Every list entry in a response, parsed by renderer key rather than by field name, so a

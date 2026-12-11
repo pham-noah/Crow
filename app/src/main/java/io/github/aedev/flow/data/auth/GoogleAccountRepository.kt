@@ -190,6 +190,8 @@ class GoogleAccountRepository
                 store.edit {
                     it[Keys.COOKIE] = trimmed
                     it[Keys.LABEL] = "YouTube web session"
+                    // Another account's pull says nothing about this one, so the next sync is due now.
+                    it[Keys.LAST_SYNC] = 0L
                 }
                 _state.value = GoogleAccountState.SignedIn("YouTube web session")
                 // Signed in the moment the cookie lands; the channel name is only the row's label.
@@ -307,7 +309,7 @@ class GoogleAccountRepository
                     .openPopupAction.popup.multiPageMenuRenderer.header
                     ?.activeAccountHeaderRenderer
                     ?.toAccountInfo()
-                    ?.name
+                    ?.let { info -> info.email?.let { "${info.name} · $it" } ?: info.name }
             }.onFailure { Log.w(TAG, "accountMenu failed", it) }.getOrNull()
 
         private suspend fun postJson(

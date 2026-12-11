@@ -75,7 +75,9 @@ class GoogleWebLoginActivity : ComponentActivity() {
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Text(
-                                text = stringResource(R.string.google_account_sign_in),
+                                text = stringResource(
+                                    if (intent.getBooleanExtra(EXTRA_SWITCH, false)) R.string.google_account_switch else R.string.google_account_sign_in,
+                                ),
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.padding(start = 8.dp),
                             )
@@ -103,7 +105,7 @@ class GoogleWebLoginActivity : ComponentActivity() {
                                             harvest(view, url)
                                         }
                                     }
-                                    loadUrl(SIGN_IN_URL)
+                                    loadUrl(if (intent.getBooleanExtra(EXTRA_SWITCH, false)) SWITCH_URL else SIGN_IN_URL)
                                 }
                             },
                             onRelease = { it.destroy() },
@@ -131,12 +133,22 @@ class GoogleWebLoginActivity : ComponentActivity() {
         super.onDestroy()
     }
 
-    private companion object {
+    companion object {
+        /**
+         * Set by the account section's "Switch account" row: the same page with Google's account
+         * chooser on it, so another account is one tap away instead of sign out then sign in.
+         */
+        const val EXTRA_SWITCH = "switch_account"
+
         /**
          * Google's plain account page with a YouTube destination — the same URL ytm-rs opens, not an
          * OAuth authorize URL, which is the kind Google refuses inside an embedded webview.
          */
-        const val SIGN_IN_URL =
+        private const val SIGN_IN_URL =
             "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fm.youtube.com%2F"
+
+        /** The same page asking Google to list the accounts on this phone instead of one of them. */
+        private const val SWITCH_URL =
+            "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fm.youtube.com%2F&prompt=select_account"
     }
 }

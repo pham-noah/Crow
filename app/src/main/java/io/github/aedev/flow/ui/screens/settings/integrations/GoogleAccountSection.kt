@@ -4,6 +4,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.OpenInNew
 import androidx.compose.material.icons.outlined.Security
+import androidx.compose.material.icons.outlined.SwitchAccount
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
@@ -33,6 +34,7 @@ internal fun SettingsListScope.googleAccountSection(
     onSignIn: () -> Unit,
     onCancel: () -> Unit,
     onSignOut: () -> Unit,
+    onSwitchAccount: () -> Unit,
     onSync: () -> Unit,
     onOpenVerification: (String) -> Unit,
 ) {
@@ -45,6 +47,18 @@ internal fun SettingsListScope.googleAccountSection(
             GoogleAccountRow(state = state, shape = shape, onSignIn = onSignIn, onCancel = onCancel, onSignOut = onSignOut)
         }
         if (state is GoogleAccountState.SignedIn) {
+            // Signing in again is the only way to be a different person on Google's side, so the row
+            // opens the account chooser: another account without signing this one out first.
+            row("integrations.googleAccount.switch") { shape ->
+                FlowNavRow(
+                    title = stringResource(R.string.google_account_switch),
+                    supportingText = stringResource(R.string.google_account_switch_body),
+                    leadingIcon = Icons.Outlined.SwitchAccount,
+                    showChevron = true,
+                    onClick = onSwitchAccount,
+                    shape = shape,
+                )
+            }
             row("integrations.googleAccount.sync") { shape ->
                 FlowNavRow(
                     title = stringResource(R.string.google_account_sync_now),

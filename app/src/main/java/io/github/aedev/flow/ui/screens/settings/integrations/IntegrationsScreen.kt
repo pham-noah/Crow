@@ -79,11 +79,13 @@ internal fun IntegrationsScreen(
     val syncResultFmt = stringResource(R.string.google_account_sync_result)
     val syncNothing = stringResource(R.string.google_account_sync_nothing)
     val syncFresh = stringResource(R.string.google_account_sync_fresh)
-    LaunchedEffect(viewModel, syncResultFmt, syncNothing, syncFresh) {
+    val syncRefused = stringResource(R.string.google_account_sync_refused)
+    LaunchedEffect(viewModel, syncResultFmt, syncNothing, syncFresh, syncRefused) {
         viewModel.googleSync.collect { message ->
             snackbarHostState.showSnackbar(
                 when (message) {
                     is GoogleSyncMessage.Nothing -> syncNothing
+                    is GoogleSyncMessage.SessionRefused -> syncRefused
                     is GoogleSyncMessage.Fresh -> syncFresh.format((message.ageMs / 60_000L).coerceAtLeast(1L))
                     is GoogleSyncMessage.Synced ->
                         syncResultFmt.format(message.channels, message.likedVideos, message.history, message.homeFeed)
@@ -160,7 +162,17 @@ internal fun IntegrationsScreen(
             },
             onCancel = viewModel::cancelGoogleSignIn,
             onSignOut = viewModel::signOutGoogle,
-            onSync = viewModel::syncGoogleAccount,
+            onSwitchAccount = {
+                runCatching {
+                    appContext.startActivity(
+                        android.content.Intent(appContext, io.github.aedev.flow.ui.screens.login.GoogleWebLoginActivity::class.java)
+                            .putExtra(io.github.aedev.flow.ui.screens.login.GoogleWebLoginActivity.EXTRA_SWITCH, true),
+                    )
+                }
+            },
+            // Tapping the row is an explicit ask, so it always pulls instead of answering with the
+            // freshness window: that window is for background syncs, not for the person in front of it.
+            onSync = { viewModel.syncGoogleAccount(force = true) },
             onOpenVerification = { url -> runCatching { uriHandler.openUri(url) } },
         )
         if (BuildConfig.UPDATER_ENABLED) {
