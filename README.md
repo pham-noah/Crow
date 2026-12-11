@@ -1,3 +1,6 @@
+> **Discontinued.** No further releases or fixes — Crow stops here.
+> If you want to keep working on it, fork it.
+
 <div align="center">
 
 # Crow
