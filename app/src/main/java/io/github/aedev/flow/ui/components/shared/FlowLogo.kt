@@ -11,7 +11,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import io.github.aedev.flow.R
 
-private const val LOGO_ASPECT = 48f / 36f
+private const val LOGO_ASPECT = 1f
 
 /** The app's badge, drawn in theme colours so it follows every palette. Size it by width. */
 @Composable

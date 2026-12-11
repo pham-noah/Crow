@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Extension
 import androidx.compose.material.icons.outlined.Gavel
@@ -52,13 +53,13 @@ import io.github.aedev.flow.ui.screens.settings.index.DestinationIndex
 
 private enum class AboutDialog { CHANGELOG, DEVICE, NOTICES }
 
-private const val WEBSITE_URL = "https://flow-tube.org"
-private const val GITHUB_URL = "https://github.com/Flow-Tube/Flow"
-private const val REDDIT_URL = "https://www.reddit.com/r/Flow_Official/"
-private const val CREATOR_URL = "https://github.com/A-EDev"
+private const val WEBSITE_URL = "https://github.com/pham-noah/Crow"
+private const val GITHUB_URL = "https://github.com/pham-noah/Crow"
+private const val UPSTREAM_URL = "https://github.com/Flow-Tube/Flow"
+private const val CREATOR_URL = "https://github.com/pham-noah"
 private const val NEWPIPE_URL = "https://github.com/TeamNewPipe/NewPipeExtractor"
-private const val LICENSE_URL = "https://github.com/Flow-Tube/Flow/blob/main/License"
-private const val CREATOR_AVATAR_URL = "https://github.com/A-EDev.png?size=144"
+private const val LICENSE_URL = "https://github.com/pham-noah/Crow/blob/main/License"
+private const val CREATOR_AVATAR_URL = "https://github.com/pham-noah.png?size=144"
 
 private val LogoSize = 72.dp
 private val HeaderPadding = 24.dp
@@ -96,7 +97,7 @@ internal fun AboutScreen(
         group(key = "about.contact", header = R.string.section_contact) {
             nav(AboutIndex.website, icon = Icons.Outlined.Public, showChevron = false, onClick = { open(WEBSITE_URL) })
             nav(AboutIndex.github, iconRes = R.drawable.ic_github, showChevron = false, onClick = { open(GITHUB_URL) })
-            nav(AboutIndex.reddit, icon = IconReddit, showChevron = false, onClick = { open(REDDIT_URL) })
+            nav(AboutIndex.upstream, icon = Icons.Outlined.Code, showChevron = false, onClick = { open(UPSTREAM_URL) })
         }
         group(key = "about.legal", header = R.string.section_legal) {
             nav(AboutIndex.license, icon = Icons.Outlined.Description, showChevron = false, onClick = { open(LICENSE_URL) })

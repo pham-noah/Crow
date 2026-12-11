@@ -33,6 +33,25 @@ class GitHubReleaseTest {
         assertThat(selectApk(splits + asset("flow.apk"), listOf("x86_64"))?.name).isEqualTo("flow.apk")
     }
 
+    private val crow = listOf(asset("Crow-0.1.3-arm64-v8a.apk"), asset("Crow-0.1.3-universal.apk"))
+
+    @Test
+    fun `this fork's release names are matched by abi and by universal`() {
+        assertThat(selectApk(crow, listOf("arm64-v8a"))?.name).isEqualTo("Crow-0.1.3-arm64-v8a.apk")
+        assertThat(selectApk(crow, listOf("x86_64", "x86"))?.name).isEqualTo("Crow-0.1.3-universal.apk")
+    }
+
+    @Test
+    fun `a release whose only split is for another abi offers nothing`() {
+        assertThat(selectApk(listOf(asset("Crow-0.1.3-arm64-v8a.apk")), listOf("x86_64"))).isNull()
+    }
+
+    @Test
+    fun `a prefixed tag still compares as a version`() {
+        assertThat(AppVersions.isNewer("crow-v0.1.3", "0.1.2")).isTrue()
+        assertThat(AppVersions.isNewer("crow-v0.1.3", "0.1.3")).isFalse()
+    }
+
     @Test
     fun `a foss build is never picked`() {
         assertThat(selectApk(listOf(asset("flow-foss.apk"), asset("flow.apk")), listOf("arm64-v8a"))?.name).isEqualTo("flow.apk")

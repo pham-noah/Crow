@@ -20,9 +20,15 @@ data class ReleaseApk(
     val sha256: String?,
 )
 
-/** Orders dotted version names, ignoring a leading `v` and anything after the first `-`. */
+/**
+ * Orders dotted version names. Tags carry a product prefix and a `v` that are not part of the
+ * number ("crow-v0.1.3"), so the version is read as the first dotted run of digits in the tag.
+ */
 object AppVersions {
-    fun normalize(version: String): String = version.trim().removePrefix("v").substringBefore('-')
+    private val VersionNumber = Regex("""\d+(?:\.\d+)*""")
+
+    fun normalize(version: String): String =
+        VersionNumber.find(version.trim())?.value ?: version.trim().removePrefix("v").substringBefore('-')
 
     fun nightly(run: Int): String = "nightly.$run"
 

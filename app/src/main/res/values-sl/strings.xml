@@ -19,7 +19,7 @@
     <string name="linked_title">Povezane naprave</string>
     <string name="play_on_subtitle">Izberite, kje se predvaja</string>
     <string name="play_on_manage_summary">Preimenujte naprave in izberite, katere lahko predvajajo tukaj</string>
-    <string name="linked_intro">Sinhronizirajte to napravo z drugimi napravami prek lastnega strežnika za sinhronizacijo Flow, mape WebDAV ali omrežja Wi-Fi. V vaših napravah je vse šifrirano; noben strežnik ga ne more prebrati.</string>
+    <string name="linked_intro">Sinhronizirajte to napravo z drugimi napravami prek lastnega strežnika za sinhronizacijo Crow, mape WebDAV ali omrežja Wi-Fi. V vaših napravah je vse šifrirano; noben strežnik ga ne more prebrati.</string>
     <string name="linked_join_request">%1$s se želi pridružiti</string>
     <string name="linked_join_notification_text">%1$s prosi za pridružitev vašim povezanim napravam. Odprite Povezane naprave, da sprejmete ali zavrnete.</string>
     <string name="linked_server">Strežnik</string>

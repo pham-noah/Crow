@@ -7,10 +7,12 @@ import java.time.Instant
 
 private val ReleaseJson = Json { ignoreUnknownKeys = true }
 private const val SHA256_PREFIX = "sha256:"
-private const val FOSS_PREFIX = "flow-foss"
-private const val UNIVERSAL_APK = "flow.apk"
+private const val FOSS_MARK = "foss"
+private const val UNIVERSAL_MARK = "universal"
+private const val NIGHTLY_MARK = "nightly"
 private const val APK_SUFFIX = ".apk"
-private val NightlyApk = Regex("""flow-nightly-(\d+)\.apk""", RegexOption.IGNORE_CASE)
+private val AbiMarks = listOf("arm64-v8a", "armeabi-v7a", "x86_64", "x86")
+private val NightlyApk = Regex("""(?:[a-z0-9]+-)?nightly-(\d+)\.apk""", RegexOption.IGNORE_CASE)
 
 @Serializable
 internal data class GitHubRelease(
@@ -73,24 +75,34 @@ internal fun GitHubRelease.toNightlyReleaseIfNewer(currentRun: Int): AppRelease?
 
 /**
  * The github-flavour APK for this device: the split build for its preferred ABI, else the universal
- * `flow.apk`, else any github APK. Foss builds are never picked; they are signed for other stores.
+ * build, else any github APK. Names differ between the upstream release (`flow-arm64-v8a.apk`) and
+ * this fork's (`Crow-0.1.3-arm64-v8a.apk`), so they are matched on their ABI and universal markers
+ * rather than on the app's name. Foss builds are never picked; they are signed for other stores.
  */
 internal fun selectApk(
     assets: List<GitHubAsset>,
     supportedAbis: List<String>,
 ): GitHubAsset? {
-    val github =
+    val apks =
         assets.filter {
-            it.name.endsWith(APK_SUFFIX, ignoreCase = true) && !it.name.startsWith(FOSS_PREFIX, ignoreCase = true)
+            it.name.endsWith(APK_SUFFIX, ignoreCase = true) && !it.name.contains(FOSS_MARK, ignoreCase = true)
         }
-    val splits = github.filter { asset -> supportedAbis.any { asset.name.equals("flow-$it.apk", ignoreCase = true) } }
-    if (splits.isNotEmpty()) {
-        return supportedAbis.firstNotNullOfOrNull { abi -> splits.firstOrNull { it.name.equals("flow-$abi.apk", ignoreCase = true) } }
-    }
-    val publishesSplits = github.any { it.name.startsWith("flow-", ignoreCase = true) }
-    if (publishesSplits && github.none { it.name.equals(UNIVERSAL_APK, ignoreCase = true) }) return null
-    return github.firstOrNull { it.name.equals(UNIVERSAL_APK, ignoreCase = true) } ?: github.firstOrNull()
+    val split =
+        supportedAbis.firstNotNullOfOrNull { abi ->
+            apks.firstOrNull { it.name.endsWith("-$abi$APK_SUFFIX", ignoreCase = true) }
+        }
+    if (split != null) return split
+    val universal =
+        apks.firstOrNull { it.name.contains(UNIVERSAL_MARK, ignoreCase = true) }
+            ?: apks.firstOrNull { asset ->
+                asset.name.noneOf(AbiMarks) && !asset.name.contains(NIGHTLY_MARK, ignoreCase = true)
+            }
+    if (universal != null) return universal
+    // Only splits for other ABIs: installing one of them would fail, so this device gets nothing.
+    return null
 }
+
+private fun String.noneOf(marks: List<String>): Boolean = marks.none { contains(it, ignoreCase = true) }
 
 private fun GitHubAsset.toReleaseApk(): ReleaseApk =
     ReleaseApk(
